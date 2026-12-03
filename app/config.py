@@ -2,6 +2,9 @@ import os
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
+    APP_ENV: str = "development"
+    DATABASE_URL: str = "sqlite:///./rapid_task.db"
+    PLATFORM_DATABASE_URL: str = "sqlite:///./platform.db"
     SECRET_KEY: str = os.getenv("SECRET_KEY", "super-secret-key-change-it-in-production")
     ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 60 * 24 * 7  # 7 днів
