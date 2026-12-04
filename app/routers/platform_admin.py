@@ -1,11 +1,13 @@
 """Platform (admin tool) API: status, login, current admin. Admin management and the audit log come next."""
 from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Request, status
+from fastapi.security import OAuth2PasswordRequestForm
 from sqlalchemy.orm import Session
 
 from app import platform_logic as logic
 from app import platform_models as pm
 from app import platform_schemas as schemas
+from app import schemas as app_schemas
 from app.auth import verify_password, get_password_hash
 from app.config import settings
 from app.platform_auth import create_platform_token, get_current_admin
@@ -30,9 +32,8 @@ def platform_status(db: Session = Depends(get_platform_db)):
     )
 
 
-@router.post("/auth/login", response_model=schemas.PlatformTokenOut)
-def platform_login(body: schemas.PlatformLoginIn, request: Request, db: Session = Depends(get_platform_db)):
-    username = logic.norm_username(body.username)
+def _authenticate_platform_admin(username: str, password: str, request: Request, db: Session):
+    username = logic.norm_username(username)
     ip = _ip(request)
 
     minutes = logic.lock_state(db, username)
@@ -44,7 +45,7 @@ def platform_login(body: schemas.PlatformLoginIn, request: Request, db: Session 
                             headers={"Retry-After": str(minutes * 60)})
 
     admin = db.query(pm.PlatformAdmin).filter(pm.PlatformAdmin.username == username).first()
-    password_ok = verify_password(body.password, admin.hashed_password if admin else _DUMMY_HASH)
+    password_ok = verify_password(password, admin.hashed_password if admin else _DUMMY_HASH)
     if admin is None or not password_ok:
         locked_now = logic.register_failure(db, username)
         logic.write_audit(db, "login_failed", actor_name=username, ip=ip, details={"locked": locked_now})
@@ -67,6 +68,18 @@ def platform_login(body: schemas.PlatformLoginIn, request: Request, db: Session 
     db.refresh(admin)
     return schemas.PlatformTokenOut(access_token=create_platform_token(admin),
                                     admin=schemas.PlatformAdminOut.model_validate(admin))
+
+
+@router.post("/auth/login", response_model=schemas.PlatformTokenOut)
+def platform_login(body: schemas.PlatformLoginIn, request: Request, db: Session = Depends(get_platform_db)):
+    return _authenticate_platform_admin(body.username, body.password, request, db)
+
+
+@router.post("/auth/token", response_model=app_schemas.Token)
+def platform_oauth_token(request: Request, form_data: OAuth2PasswordRequestForm = Depends(),
+                         db: Session = Depends(get_platform_db)):
+    result = _authenticate_platform_admin(form_data.username, form_data.password, request, db)
+    return app_schemas.Token(access_token=result.access_token, token_type="bearer")
 
 
 @router.get("/auth/me", response_model=schemas.PlatformAdminOut)

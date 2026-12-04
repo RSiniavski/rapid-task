@@ -14,7 +14,7 @@ from app import platform_models as pm
 
 PLATFORM_SCOPE = "platform"
 SUB_PREFIX = "padmin:"
-oauth2_platform = OAuth2PasswordBearer(tokenUrl="/api/platform/auth/login")
+oauth2_platform = OAuth2PasswordBearer(tokenUrl="/api/platform/auth/token", scheme_name="Platform Admin")
 
 
 def _key() -> str:
