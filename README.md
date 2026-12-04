@@ -358,3 +358,20 @@ PLATFORM_DATABASE_URL=postgresql+psycopg://rapid_task:password@db.example.com:54
 ```
 
 Use distinct PostgreSQL databases (or schemas) for the application and platform data. New PostgreSQL databases are initialized from the SQLAlchemy metadata at startup; the existing SQLite schema adjustments apply only to SQLite.
+
+## API authentication
+
+Swagger UI (`/docs`) exposes two independent OAuth2 password authorization schemes:
+
+- **Board User** issues Board application JWTs. Use `POST /api/auth/login` with `application/x-www-form-urlencoded` fields `username` (the user's email) and `password`.
+- **Platform Admin** issues Platform Admin JWTs. Swagger's OAuth2 password flow uses `POST /api/platform/auth/token` with form-urlencoded `username` and `password` fields.
+
+The Platform Admin frontend-compatible JSON login remains available at `POST /api/platform/auth/login` with a JSON body containing `username` and `password`; it returns both `access_token` and the admin profile. The OAuth2 `/token` route returns the standard `access_token` and `token_type` fields.
+
+The schemes use separate signing keys, JWT subjects/scopes, and database dependencies. A Board token cannot authorize Platform endpoints, and a Platform token cannot authorize Board endpoints. Select the matching scheme in Swagger's Authorize dialog; both endpoint groups remain available in the API schema.
+
+Run the isolated authentication separation tests with:
+
+```bash
+python -m pytest tests/test_auth_separation.py -q
+```
