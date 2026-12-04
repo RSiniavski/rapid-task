@@ -2,12 +2,13 @@
 Own engine and own declarative Base, so the main database never gets these tables."""
 from sqlalchemy import create_engine
 from sqlalchemy.orm import declarative_base, sessionmaker
+from app.config import settings
 
-PLATFORM_DATABASE_URL = "sqlite:///./platform.db"
+PLATFORM_DATABASE_URL = settings.PLATFORM_DATABASE_URL
+_is_sqlite = PLATFORM_DATABASE_URL.startswith("sqlite")
 
-platform_engine = create_engine(
-    PLATFORM_DATABASE_URL, connect_args={"check_same_thread": False, "timeout": 30}
-)
+_engine_options = {"connect_args": {"check_same_thread": False, "timeout": 30}} if _is_sqlite else {}
+platform_engine = create_engine(PLATFORM_DATABASE_URL, **_engine_options)
 PlatformSession = sessionmaker(autocommit=False, autoflush=False, bind=platform_engine)
 
 PlatformBase = declarative_base()
@@ -15,6 +16,8 @@ PlatformBase = declarative_base()
 
 def ensure_platform_schema():
     """Light migration for an existing platform.db: create_all does not add columns to old tables."""
+    if not _is_sqlite:
+        return
     from sqlalchemy import inspect, text
     insp = inspect(platform_engine)
     if "platform_admins" in insp.get_table_names():

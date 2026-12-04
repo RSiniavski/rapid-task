@@ -97,6 +97,8 @@ def server_info(version: str) -> dict:
 
 # ------------------------------------------------------------------ databases and disk
 def _db_file(engine) -> Optional[Path]:
+    if engine.dialect.name != "sqlite":
+        return None
     name = engine.url.database
     return Path(name).resolve() if name and name != ":memory:" else None
 

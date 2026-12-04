@@ -347,3 +347,14 @@ rapid-task/
 ├── requirements.txt
 └── README.md
 ```
+
+## Database configuration
+
+Set `APP_ENV` to `development`, `stage`, or `production`. Configure the application database with `DATABASE_URL` and the separate platform admin database with `PLATFORM_DATABASE_URL`. Both default to local SQLite files, preserving the existing development setup. PostgreSQL URLs use the `postgresql+psycopg` driver, for example:
+
+```env
+DATABASE_URL=postgresql+psycopg://rapid_task:password@db.example.com:5432/rapid_task
+PLATFORM_DATABASE_URL=postgresql+psycopg://rapid_task:password@db.example.com:5432/rapid_task_platform
+```
+
+Use distinct PostgreSQL databases (or schemas) for the application and platform data. New PostgreSQL databases are initialized from the SQLAlchemy metadata at startup; the existing SQLite schema adjustments apply only to SQLite.

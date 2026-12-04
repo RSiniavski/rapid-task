@@ -1,11 +1,12 @@
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import declarative_base, sessionmaker
+from app.config import settings
 
-SQLALCHEMY_DATABASE_URL = "sqlite:///./rapid_task.db"
+SQLALCHEMY_DATABASE_URL = settings.DATABASE_URL
+_is_sqlite = SQLALCHEMY_DATABASE_URL.startswith("sqlite")
 
-engine = create_engine(
-    SQLALCHEMY_DATABASE_URL, connect_args={"check_same_thread": False, "timeout": 30}
-)
+_engine_options = {"connect_args": {"check_same_thread": False, "timeout": 30}} if _is_sqlite else {}
+engine = create_engine(SQLALCHEMY_DATABASE_URL, **_engine_options)
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
 Base = declarative_base()
@@ -22,6 +23,8 @@ def ensure_schema():
     """Легка міграція для SQLite: create_all не додає колонки до наявних таблиць,
     тому нові поля (users.position/avatar_path, tickets.milestone_id) додаємо вручну
     (безпечно для повторних запусків)."""
+    if not _is_sqlite:
+        return
     insp = inspect(engine)
     tables = insp.get_table_names()
     with engine.begin() as conn:
